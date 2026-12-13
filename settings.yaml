@@ -1,0 +1,29 @@
+network: network
+subnet: {name: subnet, cidr: 10.10.0.0/24, zone: ru-central1-a}
+servers:
+  first: {ip: 10.10.0.11, public_ip: null}
+  second: {ip: 10.10.0.12, public_ip: null}
+  resources: {platform: standard-v3, cores: 2, core_fraction: 20, ram_gb: 1, disk_gb: 10, disk_type: network-hdd}
+balancer:
+  address: 89.169.154.156
+  port: 80
+  router: router
+  virtual_host: site
+  route: {name: main, prefix: /}
+  backend_group: servers
+  backend: {name: web, protocol: HTTP, port: 8080}
+  target_group: {name: targets, hosts: [first, second]}
+  healthcheck: {path: /health, port: 8080, interval: 5s, timeout: 2s, healthy_threshold: 2, unhealthy_threshold: 2}
+security_groups:
+  web:
+    ingress:
+      - {tcp: 8080, source_group: balancer}
+      - {tcp: 22, source_group: check}
+  balancer:
+    ingress:
+      - {tcp: 80, source: 0.0.0.0/0}
+      - {tcp: 30080, source: loadbalancer_healthchecks}
+      - {tcp: 30080, source: [198.18.235.0/24, 198.18.248.0/24]}
+      - {protocol: any, source: self_security_group}
+    egress:
+      - {protocol: any, destination: 10.10.0.0/24}
